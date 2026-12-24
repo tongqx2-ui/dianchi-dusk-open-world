@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dianchi Dusk — an open-world lakeside village</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="scene"></canvas>
+
+<header id="masthead">
+  <h1>滇池黄昏</h1>
+  <p class="subtitle">DIANCHI DUSK · A LAKESIDE VILLAGE, 1996</p>
+</header>
+
+<div id="compass" aria-hidden="true">
+  <span data-mark="W">W · lake</span><span data-mark="N">N</span>
+  <span data-mark="E">E · pagoda</span><span data-mark="S">S</span>
+  <strong id="heading">N</strong>
+</div>
+
+<section id="task-card">
+  <p class="task-kicker">TONIGHT'S TASK</p>
+  <h2>Light the eight sky lanterns</h2>
+  <p id="task-text">Follow the dirt road from the dock to the pagoda.
+     Walk up to a lantern post to light it — or take the red pickup.</p>
+  <div id="lantern-dots" aria-label="lantern progress"></div>
+  <p id="task-count">0 / 8 lit</p>
+</section>
+
+<canvas id="minimap" width="180" height="180" aria-label="village map"></canvas>
+
+<div id="prompt" hidden></div>
+<div id="toast" hidden></div>
+<div id="speedo" hidden><strong id="speed-value">0</strong><span>km/h</span></div>
+
+<footer id="controls">
+  <span><b>WASD</b> move</span><span><b>Shift</b> run</span>
+  <span><b>Space</b> jump</span><span><b>E</b> pickup truck</span>
+  <span><b>Drag</b> camera</span><span><b>Wheel</b> zoom</span>
+  <span><b>C</b> cinema cam</span><span><b>M</b> sound</span>
+</footer>
+
+<div id="finale" hidden>
+  <h2>八盏灯都亮了</h2>
+  <p>All eight lanterns are lit. The whole village lets go at once —
+     keep wandering, the lake is yours tonight.</p>
+</div>
+
+<script type="module" src="js/game.js"></script>
+</body>
+</html>
