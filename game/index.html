@@ -27,11 +27,14 @@
      Walk up to a lantern post to light it — or take the red pickup.</p>
   <div id="lantern-dots" aria-label="lantern progress"></div>
   <p id="task-count">0 / 8 lit</p>
+  <p id="side-quests">✉ 0/12 postcards · 🏁 race the teal gates · 💬 F talk</p>
 </section>
 
 <canvas id="minimap" width="180" height="180" aria-label="village map"></canvas>
 
 <div id="prompt" hidden></div>
+<div id="dialogue" hidden><strong id="dlg-name"></strong><p id="dlg-text"></p><span>F — next</span></div>
+<div id="vignette"></div>
 <div id="toast" hidden></div>
 <div id="speedo" hidden><strong id="speed-value">0</strong><span>km/h</span></div>
 
@@ -39,13 +42,14 @@
   <span><b>WASD</b> move</span><span><b>Shift</b> run</span>
   <span><b>Space</b> jump</span><span><b>E</b> pickup truck</span>
   <span><b>Drag</b> camera</span><span><b>Wheel</b> zoom</span>
-  <span><b>C</b> cinema cam</span><span><b>M</b> sound</span>
+  <span><b>C</b> cinema cam</span><span><b>M</b> music+sound</span><span><b>F</b> talk</span><span><b>P</b> photo</span><span><b>R</b> restart</span>
 </footer>
 
 <div id="finale" hidden>
   <h2>八盏灯都亮了</h2>
   <p>All eight lanterns are lit. The whole village lets go at once —
      keep wandering, the lake is yours tonight.</p>
+  <p id="finale-score"></p>
 </div>
 
 <script type="module" src="js/game.js"></script>

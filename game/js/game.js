@@ -4,6 +4,9 @@ import * as THREE from '../vendor/three.min.js';
 import { WORLD, buildWorld, lightLantern, roadXAt } from './world.js';
 import { buildBoy, animateBoy, buildTruck, setHeadlights } from './actors.js';
 import { Interface, Ambience } from './interface.js';
+import { buildVillagers, updateVillagers, buildDog, updateDog, buildPostcards,
+  buildRaceGates, buildSkyExtras, buildFireflies, updateFireflies, buildBeacon,
+  buildMarket, buildTerracesAndBridge, Score } from './expansion.js';
 
 const canvas = document.getElementById('scene');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -19,6 +22,16 @@ const camera = new THREE.PerspectiveCamera(58, 1, 0.1, 1600);
 const world = buildWorld(scene);
 const ui = new Interface();
 const ambience = new Ambience();
+const score = new Score();
+const villagers = buildVillagers(scene);
+const dog = buildDog(scene);
+const postcards = buildPostcards(scene);
+const gates = buildRaceGates(scene);
+const skyExtras = buildSkyExtras(scene);
+const fireflies = buildFireflies(scene);
+const beacon = buildBeacon(scene);
+buildMarket(scene, world.colliders);
+const scenery = buildTerracesAndBridge(scene, world.colliders);
 
 const boy = buildBoy();
 boy.group.position.set(-34, 0, 52);
@@ -36,6 +49,8 @@ const state = {
   driving: false, cinema: false, cinemaAngle: 0,
   litCount: 0, finaleDone: false, finaleT: 0,
   velocity: new THREE.Vector3(),
+  postcards: 0, raceGate: 0, raceStart: 0, raceBest: 0, talking: null,
+  startTime: performance.now(), stepAcc: 0, nightK: 0,
 };
 
 function resize() {
@@ -56,8 +71,12 @@ window.addEventListener('keydown', (ev) => {
     ui.showToast(state.cinema ? 'Cinema camera' : 'Follow camera', 1.4);
   }
   if (ev.code === 'KeyM') {
-    ui.showToast(ambience.toggle() ? 'Sound on — lake wind and gulls' : 'Sound off', 1.6);
+    const on = ambience.toggle(); score.on !== on && score.toggle();
+    ui.showToast(on ? 'Music on — lake wind, gulls and a pentatonic tune' : 'Sound off', 1.6);
   }
+  if (ev.code === 'KeyF') talk();
+  if (ev.code === 'KeyP') { document.body.classList.toggle('photo'); ui.showToast('Photo mode — P to return', 1.4); }
+  if (ev.code === 'KeyR') location.reload();
 });
 window.addEventListener('keyup', (ev) => state.keys.delete(ev.code));
 
@@ -145,6 +164,10 @@ function updateBoy(dt) {
     boy.group.rotation.y = state.facing;
   }
   animateBoy(boy, speed, dt, !state.grounded);
+  if (speed > 1 && state.grounded) {
+    state.stepAcc += speed * dt;
+    if (state.stepAcc > 2.6) { state.stepAcc = 0; score.footstep(running); }
+  }
   return speed;
 }
 
@@ -173,6 +196,78 @@ function updateTruck(dt) {
   ui.setSpeed(truck.speed * 3.6, true);
 }
 
+function nearestVillager() {
+  let best = null, bd = 4.2;
+  for (const n of villagers) {
+    const d = boy.group.position.distanceTo(n.group.position);
+    if (d < bd) { bd = d; best = n; }
+  }
+  return state.driving ? null : best;
+}
+function talk() {
+  const n = state.talking || nearestVillager();
+  const box = document.getElementById('dialogue');
+  if (!n) { box.hidden = true; state.talking = null; return; }
+  if (state.talking === n && n.lineIdx >= n.lines.length) {
+    box.hidden = true; state.talking = null; n.lineIdx = 0; return;
+  }
+  state.talking = n;
+  document.getElementById('dlg-name').textContent = n.name;
+  document.getElementById('dlg-text').textContent = n.lines[n.lineIdx % n.lines.length];
+  n.lineIdx++;
+  box.hidden = false;
+}
+function sideQuestText() {
+  const race = state.raceBest ? `best ${state.raceBest.toFixed(1)}s` : 'race the teal gates';
+  document.getElementById('side-quests').textContent =
+    `✉ ${state.postcards}/12 postcards · 🏁 ${race} · 💬 F talk to villagers`;
+}
+function checkQuests(dt, t) {
+  const hero = state.driving ? truck.group.position : boy.group.position;
+  for (const card of postcards) {
+    if (card.taken) continue;
+    card.group.rotation.y = t * 1.6 + card.index;
+    card.group.position.y = 1.25 + Math.sin(t * 2 + card.index * 1.7) * 0.16;
+    if (hero.distanceTo(card.pos) < (state.driving ? 3.6 : 2.1)) {
+      card.taken = true; card.group.visible = false; state.postcards++;
+      score.collect(); sideQuestText();
+      ui.showToast(`✉ Postcard ${state.postcards}/12 — ${card.caption}`, 3);
+    }
+  }
+  const gate = gates[state.raceGate];
+  gates.forEach((g, i) => {
+    g.ringMat.emissiveIntensity = i === state.raceGate ? 2.4 + Math.sin(t * 5) * 0.8 : 0.55;
+    g.ring.rotation.z = t * (i === state.raceGate ? 0.7 : 0.15);
+  });
+  if (gate && hero.distanceTo(gate.pos) < 4.6) {
+    if (state.raceGate === 0) { state.raceStart = t; ui.showToast('🏁 Race started — follow the teal gates south!', 2.4); }
+    state.raceGate++;
+    score.collect();
+    if (state.raceGate >= gates.length) {
+      const secs = t - state.raceStart;
+      if (!state.raceBest || secs < state.raceBest) state.raceBest = secs;
+      state.raceGate = 0; sideQuestText(); score.fanfare();
+      ui.showToast(`🏁 Finished in ${secs.toFixed(1)}s — Mei chalks it on her board!`, 3.6);
+    } else ui.showToast(`Gate ${state.raceGate}/${gates.length} · ${(t - state.raceStart).toFixed(1)}s`, 1.6);
+  }
+  // Beacon over the next unlit lantern.
+  const next = world.posts.find((post) => !post.lit);
+  beacon.beam.visible = beacon.arrow.visible = !!next;
+  if (next) {
+    beacon.beam.position.x = next.worldPos.x; beacon.beam.position.z = next.worldPos.z;
+    beacon.arrow.position.set(next.worldPos.x, 6.4 + Math.sin(t * 2.2) * 0.5, next.worldPos.z);
+    beacon.arrow.rotation.y = t * 1.8;
+  }
+  // Dusk deepens: stars and fireflies arrive as lanterns are lit.
+  state.nightK = THREE.MathUtils.damp(state.nightK, 0.25 + state.litCount / 8 * 0.75, 0.25, dt);
+  skyExtras.starMat.opacity = 0.1 + state.nightK * 0.85;
+  for (const c of skyExtras.clouds) { c.position.x += dt * 1.6; if (c.position.x > 620) c.position.x = -620; }
+  scenery.sails.rotation.z += dt * 0.35;
+  updateFireflies(fireflies, t, state.nightK);
+  updateVillagers(villagers, dt, t, hero);
+  updateDog(dog, dt, t, hero, state.driving);
+  score.setEngine(truck.speed * 3.6, state.driving);
+}
 function checkLanterns() {
   const hero = state.driving ? truck.group.position : boy.group.position;
   for (const post of world.posts) {
@@ -181,7 +276,7 @@ function checkLanterns() {
       lightLantern(post);
       state.litCount++;
       ambience.chime(state.litCount - 1);
-      ui.setLanterns(state.litCount, world.posts.map((p) => p.lit));
+      ui.setLanterns(state.litCount, world.posts.map((p) => p.lit)); sideQuestText();
       if (state.litCount === world.posts.length) startFinale();
       else ui.showToast(`Lantern ${state.litCount} of 8 is lit`);
     }
@@ -190,7 +285,10 @@ function checkLanterns() {
 
 function startFinale() {
   state.finaleDone = true;
-  ui.showFinale();
+  ui.showFinale(); score.fanfare();
+  const mins = ((performance.now() - state.startTime) / 60000).toFixed(1);
+  document.getElementById('finale-score').textContent =
+    `✉ ${state.postcards}/12 postcards · 🏁 ${state.raceBest ? state.raceBest.toFixed(1) + 's best race' : 'race unrun'} · ⏱ ${mins} min · R to play again`;
   ui.showToast('The village lets go at once', 4);
   // Every floating lantern on the lake rises into the dusk.
   for (const lamp of world.floating.items) lamp.userData.rising = 0.6 + Math.random() * 1.5;
@@ -252,7 +350,7 @@ if (shot === '1') {
   lightLantern(world.posts[4]); lightLantern(world.posts[5]);
   state.litCount = 2;
 }
-ui.setLanterns(state.litCount, world.posts.map((p) => p.lit));
+ui.setLanterns(state.litCount, world.posts.map((p) => p.lit)); sideQuestText();
 camera.position.set(boy.group.position.x + 12, 8, boy.group.position.z + 14);
 
 // Golden dust hanging in the last light over the road.
@@ -279,13 +377,16 @@ function frame() {
   dust.position.y = Math.sin(elapsed * 0.24) * 0.35;
   if (state.driving) updateTruck(dt); else { updateBoy(dt); ui.setSpeed(0, false); }
   checkLanterns();
+  checkQuests(dt, elapsed);
   updateFinale(dt);
   updateCamera(dt, elapsed);
   const hero = state.driving ? truck.group.position : boy.group.position;
   ui.setHeading(state.yaw + Math.PI);
   ui.drawMinimap(hero, state.driving ? truck.group.rotation.y : state.facing,
     world.posts.map((p) => p.lit), state.driving ? null : truck.group.position);
-  if (!state.driving && boy.group.position.distanceTo(truck.group.position) < 4.6) {
+  const talker = nearestVillager();
+  if (talker && !state.talking) ui.showPrompt(`Press F to talk to ${talker.name}`);
+  else if (!state.driving && boy.group.position.distanceTo(truck.group.position) < 4.6) {
     ui.showPrompt('Press E to drive the red pickup');
   } else if (state.driving) {
     ui.showPrompt('W / S drive · A / D steer · E step out');
